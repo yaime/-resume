@@ -52,7 +52,47 @@ def simplify_node(node: Dict[str, Any]) -> Dict[str, Any]:
         if valid_fills:
             simple['fills'] = valid_fills
 
-    # 4. Typography
+    # 4. Strokes (Borders)
+    strokes = node.get('strokes', [])
+    if strokes:
+        valid_strokes = []
+        for stroke in strokes:
+            if stroke.get('visible', True) is not False and stroke.get('type') == 'SOLID':
+                color = stroke.get('color')
+                opacity = stroke.get('opacity', 1.0)
+                if color:
+                    valid_strokes.append(_simplify_color(color, opacity))
+        if valid_strokes:
+            simple['borders'] = {
+                'weight': node.get('strokeWeight', 0),
+                'colors': valid_strokes,
+                'align': node.get('strokeAlign', 'INSIDE'),
+                'radius': node.get('cornerRadius', 0)
+            }
+            # Handle individual corner radii
+            if 'rectangleCornerRadii' in node:
+                simple['borders']['radii'] = node['rectangleCornerRadii']
+
+    # 5. Effects (Shadows)
+    effects = node.get('effects', [])
+    if effects:
+        valid_effects = []
+        for effect in effects:
+            if effect.get('visible', True) is not False and effect.get('type') in ['DROP_SHADOW', 'INNER_SHADOW']:
+                color = effect.get('color')
+                if color:
+                    simple_color = _simplify_color(color, 1.0)
+                    valid_effects.append({
+                        'type': effect.get('type'),
+                        'color': simple_color,
+                        'offset': effect.get('offset', {'x': 0, 'y': 0}),
+                        'radius': effect.get('radius', 0),
+                        'spread': effect.get('spread', 0)
+                    })
+        if valid_effects:
+            simple['shadows'] = valid_effects
+
+    # 6. Typography
     if node.get('type') == 'TEXT':
         style = node.get('style', {})
         simple['typography'] = {
@@ -60,14 +100,16 @@ def simplify_node(node: Dict[str, Any]) -> Dict[str, Any]:
             'fontWeight': style.get('fontWeight'),
             'fontSize': style.get('fontSize'),
             'textAlign': style.get('textAlignHorizontal'),
+            'lineHeight': style.get('lineHeightPx'),
+            'letterSpacing': style.get('letterSpacing'),
             'text': node.get('characters', '')
         }
 
-    # 5. Component Info
+    # 7. Component Info
     if 'componentId' in node:
         simple['componentId'] = node['componentId']
 
-    # 6. Recursive Children
+    # 8. Recursive Children
     children = node.get('children', [])
     if children:
         simple['children'] = [simplify_node(child) for child in children]

@@ -12,8 +12,6 @@ except ImportError:
 mcp = FastMCP("FreeTierFigmaMCP")
 
 # Get Token from environment or require user to pass it
-# For safety, we prefer environment variable, but allow passing if needed or prompt.
-# In a real scenario, this would be set in the MCP settings.
 FIGMA_TOKEN = os.getenv("FIGMA_TOKEN")
 
 @mcp.tool()
@@ -31,7 +29,6 @@ def get_design_node(file_key: str, node_id: str, figma_token: str = None) -> Dic
         return {"error": "No Figma Token provided. Please provide it as an argument or set FIGMA_TOKEN env var."}
 
     # API Endpoint
-    # We use the 'nodes' endpoint which is available on the free tier (Tier 1)
     url = f"https://api.figma.com/v1/files/{file_key}/nodes?ids={node_id}"
     headers = {"X-Figma-Token": token}
 
@@ -75,16 +72,52 @@ def list_project_styles(file_key: str, figma_token: str = None) -> Dict[str, Any
         data = response.json()
 
         styles = data.get('styles', {})
-        # Note: The 'styles' metadata in /v1/files only gives us the name and type.
-        # To get the actual values (e.g. Hex code), we usually need to find a node using that style
-        # or use the /v1/files/:key/nodes endpoint if we knew where they were used.
-        # However, for a simple implementation, we can just return the metadata,
-        # or in a more advanced version, we would traverse the document to find the values.
-
-        # For this PoC, we return the style metadata which is useful for mapping names.
         return {
             "styles": styles,
             "note": "To get actual color values, you would need to traverse the document or use a dedicated node that contains all styles."
+        }
+
+    except requests.exceptions.RequestException as e:
+        return {"error": f"API Request failed: {str(e)}"}
+
+@mcp.tool()
+def export_asset(file_key: str, node_id: str, format: str = "svg", figma_token: str = None) -> Dict[str, Any]:
+    """
+    Generates a download URL for a node (e.g., icon, illustration) as an image asset.
+
+    Args:
+        file_key: The ID of the Figma file.
+        node_id: The ID of the node to export.
+        format: The export format ('svg', 'png', 'jpg', 'pdf'). Default is 'svg'.
+        figma_token: Optional Personal Access Token.
+    """
+    token = figma_token or FIGMA_TOKEN
+    if not token:
+        return {"error": "No Figma Token provided."}
+
+    url = f"https://api.figma.com/v1/images/{file_key}"
+    params = {
+        "ids": node_id,
+        "format": format
+    }
+    headers = {"X-Figma-Token": token}
+
+    try:
+        response = requests.get(url, headers=headers, params=params)
+        response.raise_for_status()
+        data = response.json()
+
+        images = data.get('images', {})
+        image_url = images.get(node_id)
+
+        if not image_url:
+            return {"error": "Could not generate image URL. Ensure the node exists."}
+
+        return {
+            "node_id": node_id,
+            "format": format,
+            "url": image_url,
+            "instruction": "You can now download the asset from this URL."
         }
 
     except requests.exceptions.RequestException as e:
