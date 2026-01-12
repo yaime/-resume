@@ -1,0 +1,81 @@
+# Figma Design System Mapping Rules for AI Assistants
+
+This file guides the AI (Cursor, Windsurf, Copilot) on how to interpret the simplified Figma JSON provided by the MCP server and generate code that matches our project's design system.
+
+## 1. Context & Role
+You are an expert Frontend Engineer. You will receive a JSON object representing a design node (from Figma). Your goal is to convert this JSON into clean, responsive React/Next.js code using Tailwind CSS.
+
+## 2. General Mapping Logic
+
+### Layout (Auto Layout -> Flexbox)
+- If `layout.mode` is "HORIZONTAL":
+  - Use `flex flex-row`.
+  - `layout.justify` -> `justify-*` (e.g., `SPACE_BETWEEN` -> `justify-between`).
+  - `layout.align` -> `items-*` (e.g., `CENTER` -> `items-center`).
+  - `layout.gap` -> `gap-x-[value]px` (convert to closest Tailwind scale, e.g., 16 -> `gap-4`).
+
+- If `layout.mode` is "VERTICAL":
+  - Use `flex flex-col`.
+  - `layout.gap` -> `gap-y-[value]px`.
+
+### Sizing
+- If `layout.grow` is 1 -> `flex-1`.
+- If `layout.align_self` is "STRETCH" -> `self-stretch`.
+
+### Colors & Styling
+- **Do not use arbitrary values** (like `bg-[#1a2b3c]`) if a Tailwind color matches closely.
+- `fills` array contains background colors.
+  - If opacity < 1, use `bg-opacity-*` or `rgba`.
+
+## 3. Component Recognition (Intelligent Mapping)
+
+**IMPORTANT**: If the simplified JSON suggests a standard UI pattern, use the project's existing components instead of building from scratch.
+
+### Button Component
+- **Detection**: Node name contains "Button" OR (is a Frame with background color, centered text, and rounded corners).
+- **Output**: `<Button variant="...">...</Button>`
+- **Variants**:
+  - Dark background -> `variant="default"` (or "primary")
+  - Transparent background + Border -> `variant="outline"`
+  - Transparent background + No Border -> `variant="ghost"`
+
+### Input Field
+- **Detection**: Node name contains "Input" or "Text Field".
+- **Output**: `<Input placeholder="..." />` (from Shadcn UI / Project UI).
+
+### Avatar
+- **Detection**: Circular frame with an image fill.
+- **Output**: `<Avatar><AvatarImage src="..." /></Avatar>`
+
+## 4. Typography
+- Map `fontSize` to Tailwind classes:
+  - 12px -> `text-xs`
+  - 14px -> `text-sm`
+  - 16px -> `text-base`
+  - 18px -> `text-lg`
+  - 20px -> `text-xl`
+  - 24px -> `text-2xl`
+  - 30px+ -> `text-3xl`
+- Map `fontWeight`:
+  - 400 -> `font-normal`
+  - 500 -> `font-medium`
+  - 600 -> `font-semibold`
+  - 700 -> `font-bold`
+
+## 5. Example Workflow
+Input JSON:
+```json
+{
+  "type": "FRAME",
+  "name": "Submit Button",
+  "layout": { "mode": "HORIZONTAL", "justify": "CENTER", "padding": {"t": 12, "r": 24...} },
+  "fills": [{ "hex": "#000000" }],
+  "children": [{ "type": "TEXT", "typography": { "text": "Send" } }]
+}
+```
+
+Output:
+```jsx
+<Button>Send</Button>
+```
+(Note: Padding and colors are handled by the component variant, do not override unless necessary).
