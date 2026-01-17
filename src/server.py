@@ -1,5 +1,5 @@
 from fastmcp import FastMCP
-import requests
+import httpx
 import os
 from typing import Dict, Any
 try:
@@ -15,7 +15,7 @@ mcp = FastMCP("FreeTierFigmaMCP")
 FIGMA_TOKEN = os.getenv("FIGMA_TOKEN")
 
 @mcp.tool()
-def get_design_node(file_key: str, node_id: str, figma_token: str = None) -> Dict[str, Any]:
+async def get_design_node(file_key: str, node_id: str, figma_token: str = None) -> Dict[str, Any]:
     """
     Fetches design data for a specific Figma node and simplifies it for code generation.
 
@@ -33,9 +33,10 @@ def get_design_node(file_key: str, node_id: str, figma_token: str = None) -> Dic
     headers = {"X-Figma-Token": token}
 
     try:
-        response = requests.get(url, headers=headers)
-        response.raise_for_status()
-        data = response.json()
+        async with httpx.AsyncClient() as client:
+            response = await client.get(url, headers=headers)
+            response.raise_for_status()
+            data = response.json()
 
         nodes = data.get('nodes', {})
         if node_id not in nodes:
@@ -49,13 +50,15 @@ def get_design_node(file_key: str, node_id: str, figma_token: str = None) -> Dic
         simplified = simplify_node(node_data)
         return simplified
 
-    except requests.exceptions.RequestException as e:
+    except httpx.HTTPStatusError as e:
+        return {"error": f"API Request failed: {e.response.status_code} {e.response.text}"}
+    except httpx.RequestError as e:
         return {"error": f"API Request failed: {str(e)}"}
     except Exception as e:
         return {"error": f"An unexpected error occurred: {str(e)}"}
 
 @mcp.tool()
-def list_project_styles(file_key: str, figma_token: str = None) -> Dict[str, Any]:
+async def list_project_styles(file_key: str, figma_token: str = None) -> Dict[str, Any]:
     """
     Extracts color and font styles from a Figma file for Design Tokens generation.
     """
@@ -67,9 +70,10 @@ def list_project_styles(file_key: str, figma_token: str = None) -> Dict[str, Any
     headers = {"X-Figma-Token": token}
 
     try:
-        response = requests.get(url, headers=headers)
-        response.raise_for_status()
-        data = response.json()
+        async with httpx.AsyncClient() as client:
+            response = await client.get(url, headers=headers)
+            response.raise_for_status()
+            data = response.json()
 
         styles = data.get('styles', {})
         return {
@@ -77,11 +81,13 @@ def list_project_styles(file_key: str, figma_token: str = None) -> Dict[str, Any
             "note": "To get actual color values, you would need to traverse the document or use a dedicated node that contains all styles."
         }
 
-    except requests.exceptions.RequestException as e:
+    except httpx.HTTPStatusError as e:
+        return {"error": f"API Request failed: {e.response.status_code} {e.response.text}"}
+    except httpx.RequestError as e:
         return {"error": f"API Request failed: {str(e)}"}
 
 @mcp.tool()
-def export_asset(file_key: str, node_id: str, format: str = "svg", figma_token: str = None) -> Dict[str, Any]:
+async def export_asset(file_key: str, node_id: str, format: str = "svg", figma_token: str = None) -> Dict[str, Any]:
     """
     Generates a download URL for a node (e.g., icon, illustration) as an image asset.
 
@@ -103,9 +109,10 @@ def export_asset(file_key: str, node_id: str, format: str = "svg", figma_token: 
     headers = {"X-Figma-Token": token}
 
     try:
-        response = requests.get(url, headers=headers, params=params)
-        response.raise_for_status()
-        data = response.json()
+        async with httpx.AsyncClient() as client:
+            response = await client.get(url, headers=headers, params=params)
+            response.raise_for_status()
+            data = response.json()
 
         images = data.get('images', {})
         image_url = images.get(node_id)
@@ -120,7 +127,9 @@ def export_asset(file_key: str, node_id: str, format: str = "svg", figma_token: 
             "instruction": "You can now download the asset from this URL."
         }
 
-    except requests.exceptions.RequestException as e:
+    except httpx.HTTPStatusError as e:
+        return {"error": f"API Request failed: {e.response.status_code} {e.response.text}"}
+    except httpx.RequestError as e:
         return {"error": f"API Request failed: {str(e)}"}
 
 if __name__ == "__main__":
