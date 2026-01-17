@@ -47,12 +47,12 @@ def main():
 
         print(f"Downloading from {url}...", file=sys.stderr)
         try:
-            r = requests.get(url)
-            r.raise_for_status()
-
             filename = args.output or f"{args.node_id.replace(':', '_')}.{args.format}"
-            with open(filename, 'wb') as f:
-                f.write(r.content)
+            with requests.get(url, stream=True) as r:
+                r.raise_for_status()
+                with open(filename, 'wb') as f:
+                    for chunk in r.iter_content(chunk_size=8192):
+                        f.write(chunk)
             print(f"Saved to {filename}")
 
         except Exception as e:
