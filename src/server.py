@@ -11,6 +11,15 @@ except ImportError:
 # Create the MCP server
 mcp = FastMCP("FreeTierFigmaMCP")
 
+# Create a global session object
+session = requests.Session()
+
+# Create a global session object
+session = requests.Session()
+
+# Create a global session object
+session = requests.Session()
+
 # Get Token from environment or require user to pass it
 FIGMA_TOKEN = os.getenv("FIGMA_TOKEN")
 
@@ -33,7 +42,7 @@ def get_design_node(file_key: str, node_id: str, figma_token: str = None) -> Dic
     headers = {"X-Figma-Token": token}
 
     try:
-        response = requests.get(url, headers=headers)
+        response = session.get(url, headers=headers)
         response.raise_for_status()
         data = response.json()
 
@@ -67,7 +76,7 @@ def list_project_styles(file_key: str, figma_token: str = None) -> Dict[str, Any
     headers = {"X-Figma-Token": token}
 
     try:
-        response = requests.get(url, headers=headers)
+        response = session.get(url, headers=headers)
         response.raise_for_status()
         data = response.json()
 
@@ -103,7 +112,7 @@ def export_asset(file_key: str, node_id: str, format: str = "svg", figma_token: 
     headers = {"X-Figma-Token": token}
 
     try:
-        response = requests.get(url, headers=headers, params=params)
+        response = session.get(url, headers=headers, params=params)
         response.raise_for_status()
         data = response.json()
 
